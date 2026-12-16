@@ -250,7 +250,7 @@
       <div class="wrap split">
         <div class="split__title">
           <h2 id="projects-h">Projects</h2>
-          <p class="side-note">A GCP data pipeline and a data analysis project. <a href="https://github.com/MohanNellore" target="_blank" rel="noopener" data-track="github_click" data-category="social" data-label="GitHub Link (Projects)">See more on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
+          <p class="side-note">Two data pipeline projects on Google Cloud. <a href="https://github.com/MohanNellore" target="_blank" rel="noopener" data-track="github_click" data-category="social" data-label="GitHub Link (Projects)">See more on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
         </div>
 
         <div class="split__body reveal">
@@ -333,20 +333,23 @@
           </article>
 
           <article class="project">
-            <div class="project__thumb" aria-hidden="true">
-              <svg viewBox="0 0 220 150" focusable="false">
-                <path class="g" d="M0 26H220M0 52H220M0 78H220M0 104H220M0 130H220"/>
-                <path class="area" d="M16 112L44 106L72 108L100 92L128 80L156 60L184 34V130H16Z"/>
-                <path class="line" d="M16 112L44 106L72 108L100 92L128 80L156 60L184 34"/>
-                <circle class="dot" cx="184" cy="34" r="7"/>
-                <path class="base" d="M8 130H212"/>
+            <div class="project__thumb">
+              <svg viewBox="0 0 220 148" role="img" aria-label="Data flow: Cloud SQL and Pub/Sub, Dataflow, Bronze, Silver, Gold.">
+                <g class="conn"><path d="M110 22V25M110 53V56M110 84V87M110 115V118"/></g>
+                <g class="arrow"><path d="M105.5 25h9l-4.5 8zM105.5 56h9l-4.5 8zM105.5 87h9l-4.5 8zM105.5 118h9l-4.5 8z"/></g>
+                <rect class="node" x="14" y="2" width="192" height="20" rx="4"/><text class="t" x="110" y="12">Cloud SQL and Pub/Sub</text>
+                <rect class="node" x="14" y="33" width="192" height="20" rx="4"/><text class="t" x="110" y="43">Dataflow</text>
+                <rect class="node" x="14" y="64" width="192" height="20" rx="4"/><text class="t" x="110" y="74">Bronze: raw data</text>
+                <rect class="node" x="14" y="95" width="192" height="20" rx="4"/><text class="t" x="110" y="105">Silver: clean tables</text>
+                <rect class="node node--hi" x="14" y="126" width="192" height="20" rx="4"/><text class="t" x="110" y="136">Gold: reports</text>
               </svg>
             </div>
             <div class="project__info">
-              <h3>Electric vehicle analysis</h3>
-              <p class="project__tools">Python, Power BI</p>
-              <p>Exploratory analysis of electric vehicle sales data in Python, followed by a Power BI dashboard designed to improve the customer experience.</p>
-              <p><a href="https://github.com/MohanNellore/Electric-Vehicle-Analysis" target="_blank" rel="noopener" data-track="github_click" data-category="social" data-label="Project: Electric Vehicle Analysis">View code on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
+              <h3>GCP banking data platform</h3>
+              <p class="project__tools">Python, Cloud SQL, Dataflow (Apache Beam), Pub/Sub, PySpark, Dataproc, BigQuery, Airflow (Cloud Composer), Cloud Build</p>
+              <p>A batch and streaming data platform for banking data on Google Cloud. A Dataflow job reads only the rows that changed in Cloud SQL (customers, accounts, and transactions), using an updated_at watermark, and saves them to Cloud Storage as Parquet files. A PySpark job on Dataproc loads those files into BigQuery with explicit schemas, keeps the latest record for each key, and writes every run to an audit table.</p>
+              <p>Transaction events arrive through Pub/Sub. A streaming Dataflow job checks each event, sends invalid messages to a dead-letter topic, removes duplicates, and loads BigQuery. SQL in BigQuery builds the Silver layer (customer and account history, and one combined transaction table) and the Gold layer (customer 360, daily balances, daily transaction summary, and high-value transaction flags). Airflow on Cloud Composer runs the steps in order, and Cloud Build deploys the DAGs from GitHub. The data is sample data created for learning.</p>
+              <p><a href="https://github.com/MohanNellore/Gcp-banking-platform" target="_blank" rel="noopener" data-track="github_click" data-category="social" data-label="Project: GCP Banking Data Platform">View code on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
             </div>
           </article>
         </div>
