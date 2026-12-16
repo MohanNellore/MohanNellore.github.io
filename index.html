@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;display=swap">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261105-1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261216-1">
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-HVTM56CWRW"></script>
   <script>
@@ -334,14 +334,14 @@
 
           <article class="project">
             <div class="project__thumb">
-              <svg viewBox="0 0 220 148" role="img" aria-label="Data flow: Cloud SQL and Pub/Sub, Dataflow, Bronze, Silver, Gold.">
+              <svg viewBox="0 0 220 148" role="img" aria-label="Data flow: Cloud SQL and Pub/Sub, Dataflow, Bronze, Silver, Gold. Select a box to read about that step.">
                 <g class="conn"><path d="M110 22V25M110 53V56M110 84V87M110 115V118"/></g>
                 <g class="arrow"><path d="M105.5 25h9l-4.5 8zM105.5 56h9l-4.5 8zM105.5 87h9l-4.5 8zM105.5 118h9l-4.5 8z"/></g>
-                <rect class="node" x="14" y="2" width="192" height="20" rx="4"/><text class="t" x="110" y="12">Cloud SQL and Pub/Sub</text>
-                <rect class="node" x="14" y="33" width="192" height="20" rx="4"/><text class="t" x="110" y="43">Dataflow</text>
-                <rect class="node" x="14" y="64" width="192" height="20" rx="4"/><text class="t" x="110" y="74">Bronze: raw data</text>
-                <rect class="node" x="14" y="95" width="192" height="20" rx="4"/><text class="t" x="110" y="105">Silver: clean tables</text>
-                <rect class="node node--hi" x="14" y="126" width="192" height="20" rx="4"/><text class="t" x="110" y="136">Gold: reports</text>
+                <rect class="node" data-bstep="0" x="14" y="2" width="192" height="20" rx="4"/><text class="t" x="110" y="12">Cloud SQL and Pub/Sub</text>
+                <rect class="node" data-bstep="1" x="14" y="33" width="192" height="20" rx="4"/><text class="t" x="110" y="43">Dataflow</text>
+                <rect class="node" data-bstep="2" x="14" y="64" width="192" height="20" rx="4"/><text class="t" x="110" y="74">Bronze: raw data</text>
+                <rect class="node" data-bstep="3" x="14" y="95" width="192" height="20" rx="4"/><text class="t" x="110" y="105">Silver: clean tables</text>
+                <rect class="node node--hi" data-bstep="4" x="14" y="126" width="192" height="20" rx="4"/><text class="t" x="110" y="136">Gold: reports</text>
               </svg>
             </div>
             <div class="project__info">
@@ -350,6 +350,64 @@
               <p>A batch and streaming data platform for banking data on Google Cloud. A Dataflow job reads only the rows that changed in Cloud SQL (customers, accounts, and transactions), using an updated_at watermark, and saves them to Cloud Storage as Parquet files. A PySpark job on Dataproc loads those files into BigQuery with explicit schemas, keeps the latest record for each key, and writes every run to an audit table.</p>
               <p>Transaction events arrive through Pub/Sub. A streaming Dataflow job checks each event, sends invalid messages to a dead-letter topic, removes duplicates, and loads BigQuery. SQL in BigQuery builds the Silver layer (customer and account history, and one combined transaction table) and the Gold layer (customer 360, daily balances, daily transaction summary, and high-value transaction flags). Airflow on Cloud Composer runs the steps in order, and Cloud Build deploys the DAGs from GitHub. The data is sample data created for learning.</p>
               <p><a href="https://github.com/MohanNellore/Gcp-banking-platform" target="_blank" rel="noopener" data-track="github_click" data-category="social" data-label="Project: GCP Banking Data Platform">View code on GitHub<span class="sr-only"> (opens in a new tab)</span></a></p>
+            </div>
+
+            <div class="project__lab" data-lab="bank" hidden>
+              <div class="tabs" role="tablist" aria-label="Explore the banking data platform">
+                <button class="tab" type="button" role="tab" id="bank-tab-steps" aria-selected="true" aria-controls="bank-panel-steps">Platform steps</button>
+                <button class="tab" type="button" role="tab" id="bank-tab-load" aria-selected="false" aria-controls="bank-panel-load" tabindex="-1">Incremental load demo</button>
+              </div>
+
+              <div class="panel" role="tabpanel" id="bank-panel-steps" aria-labelledby="bank-tab-steps">
+                <div class="steps" role="group" aria-label="Choose a platform step">
+                  <button class="step" type="button" data-bstep="0"><span class="step__n" aria-hidden="true">1</span>Sources</button>
+                  <button class="step" type="button" data-bstep="1"><span class="step__n" aria-hidden="true">2</span>Dataflow</button>
+                  <button class="step" type="button" data-bstep="2"><span class="step__n" aria-hidden="true">3</span>Bronze</button>
+                  <button class="step" type="button" data-bstep="3"><span class="step__n" aria-hidden="true">4</span>Silver</button>
+                  <button class="step" type="button" data-bstep="4"><span class="step__n" aria-hidden="true">5</span>Gold</button>
+                  <button class="step" type="button" data-bstep="5"><span class="step__n" aria-hidden="true">6</span>Airflow and Cloud Build</button>
+                </div>
+                <div class="step-detail" data-bank-detail aria-live="polite"></div>
+                <div class="step-nav">
+                  <button class="btn btn--line btn--small" type="button" data-bdir="-1">Previous</button>
+                  <button class="btn btn--solid btn--small" type="button" data-bdir="1">Next step</button>
+                </div>
+                <div hidden>
+                  <div data-bstep-text="0"><h4>Sources</h4><p>Two sources feed the platform. Cloud SQL (MySQL) holds three operational tables: customers, accounts, and transactions. A Python script publishes sample transaction events to a Pub/Sub topic, so there is a live stream to process.</p><p>The Cloud SQL data is loaded in three batches (three SQL files), so the later batches can be used to test incremental loads. All of the data is sample data created for learning.</p></div>
+                  <div data-bstep-text="1"><h4>Dataflow: batch and streaming</h4><p>Batch: an Apache Beam job reads only the rows that changed since the last successful run, using the updated_at column and a stored watermark, and writes them to Cloud Storage as Parquet files. The watermark is updated only after the pipeline finishes, so a failed run is simply run again. The incremental load demo tab shows this on a few sample rows.</p><p>Streaming: a second Beam job reads transaction events from Pub/Sub, checks that the required fields are present, sends invalid messages to a dead-letter topic, removes duplicate event IDs within one-minute windows, and appends the rest to a BigQuery table.</p></div>
+                  <div data-bstep-text="2"><h4>Bronze</h4><p>A PySpark job on Dataproc reads the Parquet files for each table listed in a metadata table in BigQuery. It applies an explicit schema, keeps only the latest record for each primary key, adds a load timestamp, and appends the result to a BigQuery Bronze table. Bronze keeps the data as it arrived, with no business rules.</p><p>Each table is processed on its own, so one failing table does not stop the others. Every run writes a status row (status, rows read, rows written, and any error message) to an audit table.</p></div>
+                  <div data-bstep-text="3"><h4>Silver</h4><p>BigQuery SQL turns the Bronze data into clean, organized tables. The customer and account tables keep history, with start and end dates and a flag for the current row.</p><p>The transactions table combines batch and streaming transactions into one table. If the same transaction ID appears in both, the batch record is kept.</p></div>
+                  <div data-bstep-text="4"><h4>Gold</h4><p>Gold holds the tables built for reporting: a customer 360 view (accounts, balance, and last transaction), daily account balances, a daily transaction summary by channel, and a fraud-indicator table that flags accounts with transactions above 100,000.</p></div>
+                  <div data-bstep-text="5"><h4>Airflow and Cloud Build</h4><p>Airflow runs on Cloud Composer. Each stage has its own DAG, and a master DAG runs them in order: ingestion, Bronze, Silver, then Gold. Another DAG creates the BigQuery tables from DDL files, driven by a metadata table.</p><p>Cloud Build deploys the DAGs and SQL files from GitHub to the Composer bucket whenever the code changes.</p></div>
+                </div>
+              </div>
+
+              <div class="panel cdc" role="tabpanel" id="bank-panel-load" aria-labelledby="bank-tab-load" hidden>
+                <p class="gate__intro">A simplified illustration of the batch load, using a few made-up customers. It is not the pipeline's real data or code. Run the load, add a new batch to Cloud SQL, and run it again: only rows newer than the watermark are read. Switch on the failure option to see why a failed run loses nothing.</p>
+                <div class="cdc__stats">
+                  <p class="cdc__stat"><span class="cdc__label">Watermark (last successful load)</span><strong data-cdc="watermark"></strong></p>
+                  <p class="cdc__stat"><span class="cdc__label">Files in Cloud Storage</span><strong data-cdc="filecount"></strong></p>
+                </div>
+                <h4 class="cdc__h">Cloud SQL: customers table</h4>
+                <div class="gate__scroll">
+                  <table class="cdc__table">
+                    <caption class="sr-only">Sample customers in Cloud SQL and whether the next load will read them</caption>
+                    <thead>
+                      <tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">KYC status</th><th scope="col">Updated</th><th scope="col">Next load</th></tr>
+                    </thead>
+                    <tbody data-cdc="rows"></tbody>
+                  </table>
+                </div>
+                <h4 class="cdc__h">Cloud Storage: files written</h4>
+                <ul class="cdc__files" data-cdc="files"></ul>
+                <p class="gate__verdict" role="status" data-state="idle" data-cdc="message"></p>
+                <div class="gate__actions">
+                  <button class="btn btn--line btn--small" type="button" data-cdc="add"></button>
+                  <button class="btn btn--solid btn--small" type="button" data-cdc="run">Run load</button>
+                  <button class="btn btn--line btn--small" type="button" data-cdc="fail" aria-pressed="false">Make the next run fail</button>
+                  <button class="btn btn--line btn--small" type="button" data-cdc="reset">Reset</button>
+                </div>
+              </div>
             </div>
           </article>
         </div>
@@ -448,6 +506,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=20261105-1" defer></script>
+  <script src="assets/js/main.js?v=20261216-1" defer></script>
 </body>
 </html>

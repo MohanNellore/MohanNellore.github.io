@@ -850,6 +850,82 @@ h3 {
 .gate__verdict[data-state="pass"] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
 .gate__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
+/* Banking platform: clickable diagram and incremental-load demo */
+.project__thumb svg [data-bstep] { cursor: pointer; }
+
+.cdc__stats { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+.cdc__stat {
+  flex: 1 1 14rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font: 600 1rem/1.3 var(--sans);
+  color: var(--ink);
+}
+.cdc__label { display: block; font: 600 0.8125rem/1.4 var(--sans); color: var(--muted); }
+.cdc__h { margin: 1.1rem 0 0.4rem; font: 700 0.9375rem/1.3 var(--sans); color: var(--ink); }
+.cdc__stats + .cdc__h { margin-top: 0; }
+
+.cdc__table {
+  width: 100%;
+  min-width: 440px;
+  border-collapse: collapse;
+  font: 500 0.9375rem/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.cdc__table th, .cdc__table td { padding: 0.5rem 0.75rem 0.5rem 0.5rem; border-top: 1px solid var(--line); }
+.cdc__table thead th {
+  border-top: 0;
+  border-bottom: 1.5px solid var(--ink);
+  font: 600 0.8125rem/1.4 var(--sans);
+  color: var(--muted);
+}
+.cdc__table tr.is-next { background: var(--hover); }
+.cdc__badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  font: 600 0.75rem/1.5 var(--sans);
+  white-space: nowrap;
+}
+.cdc__badge[data-state="next"] { background: var(--mark); border-color: var(--ink); color: #0B1220; }
+.cdc__badge[data-state="done"] { border-color: var(--ok); color: var(--ok); }
+
+.cdc__files { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.3rem; font: 500 0.9375rem/1.4 var(--sans); }
+.cdc__files li { padding: 0.35rem 0.6rem; border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
+.cdc__files .is-empty { color: var(--muted); border-style: dashed; }
+.cdc .btn[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+
+/* Phones: each customer becomes a compact card instead of a cramped table. */
+@media (max-width: 559px) {
+  .cdc__table { min-width: 0; }
+  .cdc__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  .cdc__table, .cdc__table tbody { display: block; }
+  .cdc__table tr {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    gap: 0.2rem 0.5rem;
+    align-items: baseline;
+    padding: 0.6rem 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  .cdc__table th, .cdc__table td { display: block; padding: 0; border: 0; }
+  .cdc__table th { grid-column: 1; grid-row: 1; }
+  .cdc__table td[data-label="Name"] { grid-column: 2; grid-row: 1; font-weight: 700; }
+  .cdc__table td[data-label="Next load"] { grid-column: 3; grid-row: 1; }
+  .cdc__table td[data-label="KYC status"] { grid-column: 2; grid-row: 2; font-size: 0.875rem; }
+  .cdc__table td[data-label="Updated"] { grid-column: 3; grid-row: 2; font-size: 0.875rem; text-align: right; }
+  .cdc__table td[data-label="Updated"]::before { content: "Updated "; font-weight: 400; color: var(--muted); }
+}
+
 /* Copy buttons */
 .copy {
   margin-left: 0.6rem;

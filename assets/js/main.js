@@ -208,14 +208,10 @@
     counters.forEach(function (el) { countIO.observe(el); });
   }
 
-  // Pipeline explorer and quality-gate demo
-  var lab = document.querySelector('.project__lab');
-  if (lab) {
-    lab.hidden = false;
-
-    // Tabs (arrow keys, Home and End move between them)
-    var tabs = all('[role="tab"]', lab);
-    var selectTab = function (tab, focus) {
+  // Tabs (arrow keys, Home and End move between them). Returns the tabs and a function that selects one.
+  function initTabs(root) {
+    var tabs = all('[role="tab"]', root);
+    var select = function (tab, focus) {
       tabs.forEach(function (t) {
         var on = t === tab;
         t.setAttribute('aria-selected', String(on));
@@ -225,7 +221,7 @@
       if (focus) tab.focus();
     };
     tabs.forEach(function (tab, i) {
-      tab.addEventListener('click', function () { selectTab(tab, false); });
+      tab.addEventListener('click', function () { select(tab, false); });
       tab.addEventListener('keydown', function (e) {
         var next = null;
         if (e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
@@ -234,10 +230,21 @@
         else if (e.key === 'End') next = tabs[tabs.length - 1];
         if (next) {
           e.preventDefault();
-          selectTab(next, true);
+          select(next, true);
         }
       });
     });
+    return { tabs: tabs, select: select };
+  }
+
+  // Pipeline explorer and quality-gate demo
+  var lab = document.querySelector('.project__lab');
+  if (lab) {
+    lab.hidden = false;
+
+    var tabCtl = initTabs(lab);
+    var tabs = tabCtl.tabs;
+    var selectTab = tabCtl.select;
 
     // Pipeline steps
     var stepBtns = all('.step', lab);
@@ -428,6 +435,241 @@
     });
 
     renderGate();
+  }
+
+  // Banking platform: step explorer and incremental-load demo
+  var bankLab = document.querySelector('[data-lab="bank"]');
+  if (bankLab) {
+    bankLab.hidden = false;
+    var bankTabs = initTabs(bankLab);
+
+    // Platform steps
+    var bStepBtns = all('.step', bankLab);
+    var bThumb = bankLab.closest('.project').querySelector('.project__thumb');
+    var bNodes = all('[data-bstep]', bThumb);
+    var bDetail = bankLab.querySelector('[data-bank-detail]');
+    var bPrev = bankLab.querySelector('[data-bdir="-1"]');
+    var bNext = bankLab.querySelector('[data-bdir="1"]');
+    var bCurrent = 0;
+
+    var showBankStep = function (index, fromUser) {
+      index = Math.max(0, Math.min(bStepBtns.length - 1, index));
+      bCurrent = index;
+      bStepBtns.forEach(function (btn, k) {
+        if (k === index) btn.setAttribute('aria-current', 'step');
+        else btn.removeAttribute('aria-current');
+      });
+      bNodes.forEach(function (node) {
+        node.classList.toggle('is-on', Number(node.getAttribute('data-bstep')) === index);
+      });
+      var source = bankLab.querySelector('[data-bstep-text="' + index + '"]');
+      bDetail.innerHTML = source ? source.innerHTML : '';
+      bPrev.disabled = index === 0;
+      bNext.disabled = index === bStepBtns.length - 1;
+      if (fromUser) {
+        track('banking_step', {
+          event_category: 'engagement',
+          event_label: bStepBtns[index].textContent.replace(/^\d+/, '')
+        });
+      }
+    };
+
+    bStepBtns.forEach(function (btn, k) {
+      btn.addEventListener('click', function () { showBankStep(k, true); });
+    });
+    bPrev.addEventListener('click', function () { showBankStep(bCurrent - 1, true); });
+    bNext.addEventListener('click', function () { showBankStep(bCurrent + 1, true); });
+
+    // Clicking a box in the diagram jumps to that step (the buttons are the keyboard route)
+    bThumb.addEventListener('click', function (e) {
+      var node = e.target.closest ? e.target.closest('[data-bstep]') : null;
+      if (!node) return;
+      bankTabs.select(bankTabs.tabs[0], false);
+      showBankStep(Number(node.getAttribute('data-bstep')), true);
+      bankLab.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+    showBankStep(0, false);
+
+    // Incremental-load demo: made-up customers, a watermark, and a run that can fail
+    var BATCHES = [
+      [
+        { id: 1, name: 'Amit', kyc: 'PENDING' },
+        { id: 2, name: 'Priya', kyc: 'VERIFIED' },
+        { id: 3, name: 'Rahul', kyc: 'PENDING' },
+        { id: 4, name: 'Neha', kyc: 'VERIFIED' }
+      ],
+      [
+        { id: 5, name: 'Suresh', kyc: 'PENDING' },
+        { id: 1, name: 'Amit', kyc: 'VERIFIED' }
+      ],
+      [
+        { id: 6, name: 'Kiran', kyc: 'VERIFIED' },
+        { id: 3, name: 'Rahul', kyc: 'VERIFIED' }
+      ]
+    ];
+
+    var cdc = function (name) { return bankLab.querySelector('[data-cdc="' + name + '"]'); };
+    var cdcWatermark = cdc('watermark');
+    var cdcFileCount = cdc('filecount');
+    var cdcRows = cdc('rows');
+    var cdcFiles = cdc('files');
+    var cdcMessage = cdc('message');
+    var cdcAdd = cdc('add');
+    var cdcRun = cdc('run');
+    var cdcFail = cdc('fail');
+    var cdcReset = cdc('reset');
+    var cdcState = null;
+
+    var plural = function (n, one, many) { return n + ' ' + (n === 1 ? one : many); };
+
+    // Write a batch into the "Cloud SQL" table: new IDs are inserted, known IDs are updated.
+    // Returns how many rows were new and how many were updated.
+    var applyBatch = function (state, batch) {
+      var added = 0;
+      var changed = 0;
+      batch.forEach(function (change) {
+        var existing = null;
+        state.rows.forEach(function (r) { if (r.id === change.id) existing = r; });
+        if (existing) {
+          existing.kyc = change.kyc;
+          existing.updated = state.day;
+          changed++;
+        } else {
+          state.rows.push({ id: change.id, name: change.name, kyc: change.kyc, updated: state.day });
+          added++;
+        }
+      });
+      state.rows.sort(function (a, b) { return a.id - b.id; });
+      return { added: added, changed: changed };
+    };
+
+    var freshCdcState = function () {
+      var state = { day: 1, watermark: 0, batches: 1, rows: [], files: [], failNext: false };
+      applyBatch(state, BATCHES[0]);
+      return state;
+    };
+
+    var setCdcMessage = function (kind, text) {
+      cdcMessage.setAttribute('data-state', kind);
+      cdcMessage.textContent = text;
+    };
+
+    var renderCdc = function () {
+      var state = cdcState;
+      cdcWatermark.textContent = state.watermark ? 'Day ' + state.watermark : 'Not set yet';
+      cdcFileCount.textContent = plural(state.files.length, 'file', 'files');
+
+      cdcRows.textContent = '';
+      state.rows.forEach(function (r) {
+        var next = r.updated > state.watermark;
+        var tr = document.createElement('tr');
+        if (next) tr.className = 'is-next';
+
+        var th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = r.id;
+        tr.appendChild(th);
+
+        [['Name', r.name], ['KYC status', r.kyc], ['Updated', 'Day ' + r.updated]].forEach(function (cell) {
+          var td = document.createElement('td');
+          td.setAttribute('data-label', cell[0]);
+          td.textContent = cell[1];
+          tr.appendChild(td);
+        });
+
+        var last = document.createElement('td');
+        last.setAttribute('data-label', 'Next load');
+        var badge = document.createElement('span');
+        badge.className = 'cdc__badge';
+        badge.setAttribute('data-state', next ? 'next' : 'done');
+        badge.textContent = next ? 'Will load' : 'Already loaded';
+        last.appendChild(badge);
+        tr.appendChild(last);
+        cdcRows.appendChild(tr);
+      });
+
+      cdcFiles.textContent = '';
+      if (!state.files.length) {
+        var empty = document.createElement('li');
+        empty.className = 'is-empty';
+        empty.textContent = 'No files yet';
+        cdcFiles.appendChild(empty);
+      }
+      state.files.forEach(function (f) {
+        var li = document.createElement('li');
+        li.textContent = 'ingestion_date=Day ' + f.day + ' · ' + plural(f.rows, 'row', 'rows');
+        cdcFiles.appendChild(li);
+      });
+
+      var allAdded = state.batches >= BATCHES.length;
+      cdcAdd.disabled = allAdded;
+      cdcAdd.textContent = allAdded ? 'All 3 batches added' : 'Add batch ' + (state.batches + 1) + ' to Cloud SQL';
+      cdcFail.setAttribute('aria-pressed', String(state.failNext));
+    };
+
+    var resetCdc = function () {
+      cdcState = freshCdcState();
+      renderCdc();
+      setCdcMessage('idle', 'Batch 1 is in Cloud SQL and no watermark is set yet. Press Run load to do the first load.');
+    };
+
+    cdcAdd.addEventListener('click', function () {
+      var state = cdcState;
+      if (state.batches >= BATCHES.length) return;
+      state.day++;
+      var result = applyBatch(state, BATCHES[state.batches]);
+      state.batches++;
+      renderCdc();
+      setCdcMessage('idle', 'Day ' + state.day + ': batch ' + state.batches + ' was written to Cloud SQL (' +
+        plural(result.added, 'new customer', 'new customers') + ', ' +
+        plural(result.changed, 'updated customer', 'updated customers') + '). These rows are newer than the watermark, so the next load will read them.');
+      track('banking_load_demo', { event_category: 'engagement', event_label: 'add_batch' });
+    });
+
+    cdcFail.addEventListener('click', function () {
+      cdcState.failNext = !cdcState.failNext;
+      renderCdc();
+      setCdcMessage('idle', cdcState.failNext
+        ? 'The next load will fail, like a Cloud SQL instance that is stopped. Press Run load.'
+        : 'The next load will run normally.');
+      track('banking_load_demo', { event_category: 'engagement', event_label: 'toggle_failure' });
+    });
+
+    cdcRun.addEventListener('click', function () {
+      var state = cdcState;
+      if (state.failNext) {
+        state.failNext = false;
+        renderCdc();
+        setCdcMessage('fail', 'The load failed: Cloud SQL could not be reached, for example because the instance is stopped. No data was read and the watermark stayed at ' +
+          (state.watermark ? 'Day ' + state.watermark : 'not set') + ', so no change is skipped. Fix the problem and run the load again.');
+        track('banking_load_demo', { event_category: 'engagement', event_label: 'run_failed' });
+        return;
+      }
+
+      var before = state.watermark;
+      var changed = state.rows.filter(function (r) { return r.updated > before; });
+      if (!changed.length) {
+        setCdcMessage('idle', 'Nothing has changed since the last successful load (Day ' + before + '), so no file is written.');
+        track('banking_load_demo', { event_category: 'engagement', event_label: 'run_nothing' });
+        return;
+      }
+
+      state.files.push({ day: state.day, rows: changed.length });
+      state.watermark = state.day;
+      renderCdc();
+      setCdcMessage('pass', (before
+        ? 'Loaded ' + plural(changed.length, 'changed row', 'changed rows') + ' (updated after Day ' + before + ') and saved them to Cloud Storage.'
+        : 'First load: no watermark was set, so all ' + plural(changed.length, 'row', 'rows') + ' were read and saved to Cloud Storage.') +
+        ' The watermark moved to Day ' + state.day + ' only after the load succeeded.');
+      track('banking_load_demo', { event_category: 'engagement', event_label: 'run_success' });
+    });
+
+    cdcReset.addEventListener('click', function () {
+      resetCdc();
+      track('banking_load_demo', { event_category: 'engagement', event_label: 'reset' });
+    });
+
+    resetCdc();
   }
 
   // Copy buttons next to the email address and phone number
