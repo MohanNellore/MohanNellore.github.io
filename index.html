@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mohan Nellore, GCP Data Engineer and Data Analyst</title>
-  <meta name="description" content="Portfolio of Mohan Nellore, a GCP data engineer and data analyst in Hyderabad. Python, PySpark, SQL, BigQuery, and Power BI work, internship experience, and contact details.">
+  <meta name="description" content="Portfolio of Mohan Nellore, a GCP data engineer and data analyst in Hyderabad. Python, PySpark, SQL, BigQuery, Dataflow, and Power BI work, internship experience, and contact details.">
   <meta name="author" content="Nellore Mohan">
   <meta name="theme-color" content="#F4F6FA">
   <link rel="canonical" href="https://mohannellore.github.io/">
@@ -42,7 +42,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,200..900;1,8..60,200..900&amp;display=swap">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261216-1">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261217-1">
 
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-HVTM56CWRW"></script>
   <script>
@@ -70,7 +70,7 @@
       "addressRegion": "Telangana",
       "addressCountry": "IN"
     },
-    "knowsAbout": ["Google Cloud Platform", "BigQuery", "Cloud Storage", "Dataproc", "Python", "PySpark", "SQL", "ETL pipelines", "Data analysis", "Power BI", "Excel"]
+    "knowsAbout": ["Google Cloud Platform", "BigQuery", "Cloud Storage", "Dataproc", "Dataflow", "Apache Beam", "Pub/Sub", "Cloud Composer", "Apache Airflow", "Cloud Build", "Python", "PySpark", "SQL", "ETL pipelines", "Data analysis", "Power BI", "Excel"]
   }
   </script>
 </head>
@@ -136,10 +136,19 @@
         <figure class="portrait">
           <img class="portrait__img" src="assets/img/portrait.webp" width="466" height="466" alt="Portrait of Nellore Mohan">
           <figcaption class="portrait__cap">
-            <span class="portrait__place">Hyderabad, India.</span>
-            <span class="portrait__status">Open to entry-level roles.</span>
+            <span class="portrait__place">Hyderabad, India</span>
+            <span class="portrait__status"><span class="pulse" aria-hidden="true"></span>Open to entry-level roles</span>
           </figcaption>
         </figure>
+      </div>
+
+      <div class="wrap">
+        <ul class="glance" aria-label="At a glance">
+          <li><a href="#projects" data-track="glance_click" data-category="engagement" data-label="Projects"><strong data-glance="2">2</strong><span>pipeline projects on Google Cloud</span></a></li>
+          <li><a href="#about" data-track="glance_click" data-category="engagement" data-label="Services"><strong data-glance="8">8</strong><span>Google Cloud services used</span></a></li>
+          <li><a href="#internship" data-track="glance_click" data-category="engagement" data-label="Reporting time"><strong data-glance="30" data-suffix="%">30%</strong><span>shorter reporting time in my internship</span></a></li>
+          <li><a href="#internship" data-track="glance_click" data-category="engagement" data-label="Data efficiency"><strong data-glance="25" data-suffix="%">25%</strong><span>better data efficiency in my internship</span></a></li>
+        </ul>
       </div>
     </section>
 
@@ -153,28 +162,39 @@
             <p>During my internship at Kapil IT Skill Hub I analyzed Indian air and water quality data, built Power BI and Excel dashboards, and automated ETL workflows in Python. That work cut reporting time by <mark data-count="30">30%</mark> and improved data efficiency by <mark data-count="25">25%</mark>. I'm looking for entry-level data engineer and data analyst roles in retail, e-commerce, marketing, and IT and software teams.</p>
           </div>
 
+          <div class="skillbar" hidden>
+            <p class="skillbar__label" id="skill-filter-label">Show skills from</p>
+            <div class="skillbar__btns" role="group" aria-labelledby="skill-filter-label">
+              <button type="button" class="pill" data-skill-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="pill" data-skill-filter="aq" aria-pressed="false">Air-quality pipeline</button>
+              <button type="button" class="pill" data-skill-filter="bank" aria-pressed="false">Banking platform</button>
+              <button type="button" class="pill" data-skill-filter="intern" aria-pressed="false">Internship</button>
+            </div>
+          </div>
+          <p class="skillnote" id="skill-note" aria-live="polite" hidden></p>
+
           <dl class="facts">
             <div class="facts__row">
               <dt>Google Cloud</dt>
-              <dd><ul><li>BigQuery</li><li>Cloud Storage</li><li>Cloud SQL</li><li>Dataproc</li><li>Dataflow</li></ul></dd>
+              <dd><ul><li data-uses="aq bank" data-note="Warehouse for the clean data in both pipelines. The air-quality table is partitioned by reading date and clustered by city, and the banking platform keeps its Silver and Gold layers here.">BigQuery</li><li data-uses="aq bank" data-note="Holds the raw, clean and report files in the air-quality pipeline, and the Parquet files the banking batch job writes.">Cloud Storage</li><li data-uses="bank" data-note="The MySQL source database in the banking platform. Only new or changed rows are read each run, using an updated_at watermark.">Cloud SQL</li><li data-uses="aq bank" data-note="Runs the PySpark jobs in both projects. The air-quality job runs on Dataproc Serverless.">Dataproc</li><li data-uses="bank" data-note="Runs the Apache Beam jobs in the banking platform: batch from Cloud SQL to Cloud Storage, and streaming from Pub/Sub to BigQuery.">Dataflow</li><li data-uses="bank" data-note="Carries the live transaction events in the banking platform, with a dead-letter topic for invalid messages.">Pub/Sub</li><li data-uses="bank" data-note="Runs the banking batch steps in order: ingestion, Bronze, Silver, then Gold.">Cloud Composer (Airflow)</li><li data-uses="bank" data-note="Deploys the DAGs and data files to Composer each time code is pushed to GitHub.">Cloud Build</li></ul></dd>
             </div>
             <div class="facts__row">
               <dt>Data engineering</dt>
-              <dd><ul><li>Batch ETL pipelines</li><li>Data cleaning and validation</li><li>Data-quality checks</li><li>Spark DataFrames and window functions</li></ul></dd>
+              <dd><ul><li data-uses="aq bank intern" data-note="Both Google Cloud projects, plus the ETL workflows I automated in Python during my internship.">Batch ETL pipelines</li><li data-uses="aq intern" data-note="Duplicates, negative values and invalid dates in the air-quality job. Missing values, duplicates, state names and data types in the internship datasets.">Data cleaning and validation</li><li data-uses="aq bank" data-note="A quality gate stops the air-quality load when a rule fails. The banking streaming job sends invalid records to a dead-letter topic.">Data-quality checks</li><li data-uses="aq bank" data-note="A window function removes duplicate city-days in the air-quality job. The banking Bronze job uses Spark DataFrames with explicit schemas.">Spark DataFrames and window functions</li></ul></dd>
             </div>
             <div class="facts__row">
               <dt>Languages and frameworks</dt>
-              <dd><ul><li>Python</li><li>SQL (MySQL)</li><li>PySpark</li><li>Apache Beam</li><li>Databricks (learning)</li></ul></dd>
+              <dd><ul><li data-uses="aq bank intern" data-note="Used in every project: the Spark and Beam jobs, and the ETL workflows I automated during my internship.">Python</li><li data-uses="aq bank" data-note="Analytics queries in BigQuery, the MERGE statements that build the Silver layer in the banking platform, and MySQL as the banking source database.">SQL (MySQL)</li><li data-uses="aq bank" data-note="The whole air-quality job, and the Bronze job in the banking platform.">PySpark</li><li data-uses="bank" data-note="The Dataflow jobs for the banking batch and streaming pipelines.">Apache Beam</li><li data-uses="" data-note="Currently learning. I have not used it in a project yet.">Databricks (learning)</li></ul></dd>
             </div>
             <div class="facts__row">
               <dt>Reporting</dt>
-              <dd><ul><li>Power BI (DAX, dashboards)</li><li>Excel (advanced)</li><li>Data visualization</li></ul></dd>
+              <dd><ul><li data-uses="intern" data-note="Dashboards for the CPCB air and water quality analysis during my internship.">Power BI (DAX, dashboards)</li><li data-uses="intern" data-note="Dashboards and analysis during my internship.">Excel (advanced)</li><li data-uses="intern" data-note="City-wise and time-series pollution dashboards during my internship.">Data visualization</li></ul></dd>
             </div>
             <div class="facts__row">
               <dt>Tools</dt>
-              <dd><ul><li>Git</li><li>GitHub</li><li>Jupyter Notebook</li><li>VS Code</li></ul></dd>
+              <dd><ul><li data-uses="aq bank" data-note="Both projects are version-controlled with Git.">Git</li><li data-uses="aq bank" data-note="Both projects have their code on GitHub.">GitHub</li><li data-uses="" data-note="A tool I use for exploring and analyzing data.">Jupyter Notebook</li><li data-uses="" data-note="The editor I use for Python and SQL.">VS Code</li></ul></dd>
             </div>
-            <div class="facts__row">
+            <div class="facts__row" data-static>
               <dt>Strengths</dt>
               <dd><ul><li>Analytical thinking</li><li>Problem solving</li><li>Communication</li><li>Attention to detail</li><li>Quick learner</li><li>Time management</li></ul></dd>
             </div>
@@ -255,7 +275,7 @@
 
         <div class="split__body reveal">
 
-          <article class="project">
+          <article class="project" id="project-airquality">
             <div class="project__thumb">
               <svg viewBox="0 0 220 179" role="img" aria-label="Pipeline steps: raw CSV, clean with PySpark, quality check, Cloud Storage, BigQuery, SQL analytics.">
                 <g class="conn"><path d="M110 22V25M110 53V56M110 84V87M110 115V118M110 146V149"/></g>
@@ -332,7 +352,7 @@
             </div>
           </article>
 
-          <article class="project">
+          <article class="project" id="project-banking">
             <div class="project__thumb">
               <svg viewBox="0 0 220 148" role="img" aria-label="Data flow: Cloud SQL and Pub/Sub, Dataflow, Bronze, Silver, Gold. Select a box to read about that step.">
                 <g class="conn"><path d="M110 22V25M110 53V56M110 84V87M110 115V118"/></g>
@@ -419,7 +439,7 @@
       <div class="wrap split">
         <h2 id="experience-h" class="split__title">Experience</h2>
         <div class="split__body timeline reveal">
-          <article class="entry">
+          <article class="entry" id="internship">
             <p class="entry__when">May to July 2025</p>
             <div class="entry__main">
               <h3>Data analyst intern</h3>
@@ -430,6 +450,18 @@
                 <li>Automated ETL workflows in Python to streamline data processing.</li>
                 <li>Cut reporting time by <mark data-count="30">30%</mark> and improved data efficiency by <mark data-count="25">25%</mark>.</li>
               </ul>
+              <details class="more">
+                <summary>Project detail: Comprehensive Water Quality Analysis in India</summary>
+                <div class="more__body">
+                  <ol class="flow">
+                    <li><strong>Extract.</strong> Pulled the structured water-quality tables for rivers and ponds or lakes out of PDF reports with pdfplumber.</li>
+                    <li><strong>Clean.</strong> Prepared the datasets with Pandas: handled missing values, removed duplicates, standardized state names and corrected data types.</li>
+                    <li><strong>Score.</strong> Created pollution flags based on CPCB and WHO limits, a weighted pollution score and water-suitability categories to find high-risk locations.</li>
+                    <li><strong>Report.</strong> Presented the findings in an interactive Power BI dashboard, with recommendations for stakeholders.</li>
+                  </ol>
+                  <ul class="tags" aria-label="Tools used"><li>Python</li><li>Pandas</li><li>pdfplumber</li><li>Power BI</li></ul>
+                </div>
+              </details>
               <p><a href="https://drive.google.com/file/d/1SBe-zcYC6OCMe_F9r3cW6BuyNyjOYFjX/view?usp=drive_link" target="_blank" rel="noopener" data-track="certificate_click" data-category="engagement" data-cert="Internship Certificate">View internship certificate<span class="sr-only"> (opens in a new tab)</span></a></p>
             </div>
           </article>
@@ -469,7 +501,7 @@
             </div>
             <div>
               <dt><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Location</dt>
-              <dd>Hyderabad, Telangana, India</dd>
+              <dd data-localtime="Asia/Kolkata">Hyderabad, Telangana, India</dd>
             </div>
           </dl>
 
@@ -482,6 +514,14 @@
             <div class="field">
               <label for="f-email">Email</label>
               <input id="f-email" name="email" type="email" autocomplete="email" required>
+            </div>
+            <div class="starters" hidden>
+              <p class="starters__label" id="starters-label">Not sure what to write? Start with a line about</p>
+              <div class="starters__btns" role="group" aria-labelledby="starters-label">
+                <button type="button" class="pill" data-starter="role">A role</button>
+                <button type="button" class="pill" data-starter="project">A project</button>
+                <button type="button" class="pill" data-starter="hello">Just hello</button>
+              </div>
             </div>
             <div class="field">
               <label for="f-message">Message</label>
@@ -502,10 +542,11 @@
   <footer class="site-footer">
     <div class="wrap site-footer__bar">
       <p>&copy; <span id="year">2026</span> Mohan Nellore</p>
+      <p>Hand-built with HTML, CSS and JavaScript.</p>
       <a href="#top">Back to top</a>
     </div>
   </footer>
 
-  <script src="assets/js/main.js?v=20261216-1" defer></script>
+  <script src="assets/js/main.js?v=20261217-1" defer></script>
 </body>
 </html>

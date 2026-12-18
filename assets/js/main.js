@@ -79,6 +79,7 @@
     form.addEventListener('submit', function (e) {
       if (!window.fetch || !window.FormData) return; // fall back to a normal post
       e.preventDefault();
+      if (!validateContact()) return;
 
       submit.disabled = true;
       status.removeAttribute('data-state');
@@ -671,6 +672,299 @@
 
     resetCdc();
   }
+
+  /* ------------------------------------------------------------------
+     Whole-page interactions: hero numbers, skills explorer, CGPA bars,
+     experience detail, contact helpers, back to top.
+     ------------------------------------------------------------------ */
+
+  // Hero numbers count up once, when they scroll into view (the final numbers are already in the HTML)
+  var glance = document.querySelector('.glance');
+  if (glance && 'IntersectionObserver' in window && !reduceMotion) {
+    var glanceIO = new IntersectionObserver(function (entries) {
+      if (!entries[0].isIntersecting) return;
+      glanceIO.disconnect();
+      all('[data-glance]', glance).forEach(function (el) {
+        var end = parseInt(el.getAttribute('data-glance'), 10);
+        var suffix = el.getAttribute('data-suffix') || '';
+        if (isNaN(end)) return;
+        var width = el.getBoundingClientRect().width;
+        el.style.display = 'inline-block';
+        el.style.minWidth = width + 'px';
+        var start = null;
+        var tick = function (now) {
+          if (start === null) start = now;
+          var k = Math.min(1, (now - start) / 900);
+          el.textContent = Math.round(end * (1 - Math.pow(1 - k, 3))) + suffix;
+          if (k < 1) window.requestAnimationFrame(tick);
+        };
+        el.textContent = '0' + suffix;
+        window.requestAnimationFrame(tick);
+      });
+    }, { threshold: 0.6 });
+    glanceIO.observe(glance);
+  }
+
+  // Skills explorer: filter by project, select a skill to see where I used it
+  var facts = document.querySelector('.facts');
+  var skillBar = document.querySelector('.skillbar');
+  var skillNote = document.getElementById('skill-note');
+  if (facts && skillBar && skillNote) {
+    var WHERE = {
+      aq: { label: 'the air-quality pipeline', short: 'Air-quality pipeline', href: '#project-airquality' },
+      bank: { label: 'the banking platform', short: 'Banking platform', href: '#project-banking' },
+      intern: { label: 'my internship', short: 'Internship', href: '#internship' }
+    };
+    var DEFAULT_NOTE = 'Pick a project to filter the skills, or select a skill to see where I used it.';
+    var skillFilter = 'all';
+    var picked = null;
+    var chips = [];
+
+    all('li[data-note]', facts).forEach(function (li) {
+      var name = li.textContent.trim();
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'chip';
+      btn.setAttribute('aria-pressed', 'false');
+      btn.textContent = name;
+      li.textContent = '';
+      li.appendChild(btn);
+      var chip = {
+        li: li,
+        btn: btn,
+        name: name,
+        uses: li.getAttribute('data-uses').split(' ').filter(Boolean),
+        note: li.getAttribute('data-note')
+      };
+      chips.push(chip);
+      btn.addEventListener('click', function () {
+        picked = picked === chip ? null : chip;
+        if (picked) track('skill_select', { event_category: 'engagement', event_label: name });
+        renderSkills();
+      });
+    });
+
+    var renderSkills = function () {
+      chips.forEach(function (c) {
+        var match = skillFilter === 'all' || c.uses.indexOf(skillFilter) !== -1;
+        c.li.setAttribute('data-dim', match ? 'false' : 'true');
+        c.btn.setAttribute('aria-pressed', String(picked === c));
+      });
+      all('[data-skill-filter]', skillBar).forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-skill-filter') === skillFilter));
+      });
+
+      skillNote.textContent = '';
+      if (picked) {
+        var strong = document.createElement('strong');
+        strong.textContent = picked.name + '. ';
+        skillNote.appendChild(strong);
+        skillNote.appendChild(document.createTextNode(picked.note));
+        if (picked.uses.length) {
+          var links = document.createElement('span');
+          links.className = 'skillnote__links';
+          links.appendChild(document.createTextNode('See: '));
+          picked.uses.forEach(function (u, i) {
+            if (i) links.appendChild(document.createTextNode(', '));
+            var a = document.createElement('a');
+            a.href = WHERE[u].href;
+            a.textContent = WHERE[u].short;
+            links.appendChild(a);
+          });
+          skillNote.appendChild(links);
+        }
+      } else if (skillFilter !== 'all') {
+        var count = chips.filter(function (c) { return c.uses.indexOf(skillFilter) !== -1; }).length;
+        skillNote.textContent = count + ' of the skills above were used in ' + WHERE[skillFilter].label + '. Select one to see how.';
+      } else {
+        skillNote.textContent = DEFAULT_NOTE;
+      }
+    };
+
+    all('[data-skill-filter]', skillBar).forEach(function (b) {
+      b.addEventListener('click', function () {
+        skillFilter = b.getAttribute('data-skill-filter');
+        if (picked && skillFilter !== 'all' && picked.uses.indexOf(skillFilter) === -1) picked = null;
+        track('skill_filter', { event_category: 'engagement', event_label: skillFilter });
+        renderSkills();
+      });
+    });
+
+    facts.classList.add('facts--live');
+    skillBar.hidden = false;
+    skillNote.hidden = false;
+    renderSkills();
+  }
+
+  // Education: a bar under each CGPA that fills in when the table scrolls into view
+  var cgpaCells = all('td[data-label="CGPA"]');
+  if (cgpaCells.length) {
+    var eduTable = cgpaCells[0].closest('table');
+    cgpaCells.forEach(function (td) {
+      var v = parseFloat(td.textContent);
+      if (isNaN(v)) return;
+      var bar = document.createElement('span');
+      bar.className = 'cgpa';
+      bar.setAttribute('aria-hidden', 'true');
+      var fill = document.createElement('i');
+      fill.style.setProperty('--w', Math.max(0, Math.min(100, Math.round(v * 100) / 10)) + '%');
+      bar.appendChild(fill);
+      td.appendChild(bar);
+    });
+    if ('IntersectionObserver' in window && !reduceMotion) {
+      var eduIO = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        eduIO.disconnect();
+        eduTable.classList.add('bars-in');
+      }, { threshold: 0.4 });
+      eduIO.observe(eduTable);
+    } else {
+      eduTable.classList.add('bars-in');
+    }
+  }
+
+  // Experience: count opens of the project detail, and open every detail before printing
+  all('.more').forEach(function (d) {
+    d.addEventListener('toggle', function () {
+      if (d.open) track('experience_detail', { event_category: 'engagement', event_label: 'Water Quality Analysis' });
+    });
+  });
+  window.addEventListener('beforeprint', function () {
+    all('.more').forEach(function (d) { d.open = true; });
+  });
+
+  // Contact: field checks that explain what is wrong next to the field
+  function fieldMessage(f) {
+    var v = f.value.trim();
+    if (!v) {
+      if (f.name === 'name') return 'Enter your name.';
+      if (f.name === 'email') return 'Enter your email address.';
+      return 'Write a message.';
+    }
+    if (f.name === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Enter a valid email address, like name@example.com.';
+    return '';
+  }
+  function setFieldError(f, msg) {
+    var id = f.id + '-err';
+    var el = document.getElementById(id);
+    if (msg) {
+      if (!el) {
+        el = document.createElement('p');
+        el.id = id;
+        el.className = 'field__error';
+        f.parentNode.appendChild(el);
+      }
+      el.textContent = msg;
+      f.setAttribute('aria-invalid', 'true');
+      f.setAttribute('aria-describedby', id);
+    } else {
+      if (el) el.parentNode.removeChild(el);
+      f.removeAttribute('aria-invalid');
+      f.removeAttribute('aria-describedby');
+    }
+  }
+  function validateContact() {
+    var formEl = document.getElementById('contact-form');
+    var statusEl = formEl ? formEl.querySelector('.form__status') : null;
+    var firstBad = null;
+    all('#f-name, #f-email, #f-message', formEl).forEach(function (f) {
+      var msg = fieldMessage(f);
+      setFieldError(f, msg);
+      if (msg && !firstBad) firstBad = f;
+    });
+    if (firstBad) {
+      statusEl.setAttribute('data-state', 'error');
+      statusEl.textContent = 'Check the fields marked above.';
+      firstBad.focus();
+      return false;
+    }
+    return true;
+  }
+  if (form && window.fetch && window.FormData) {
+    form.noValidate = true;
+    all('#f-name, #f-email, #f-message', form).forEach(function (f) {
+      f.addEventListener('blur', function () {
+        if (f.value.trim() || f.hasAttribute('aria-invalid')) setFieldError(f, fieldMessage(f));
+      });
+      f.addEventListener('input', function () {
+        if (f.hasAttribute('aria-invalid')) setFieldError(f, fieldMessage(f));
+      });
+    });
+  }
+
+  // Contact: starter lines for the message
+  var starters = document.querySelector('.starters');
+  var messageBox = document.getElementById('f-message');
+  if (starters && messageBox) {
+    var STARTERS = {
+      role: "Hi Mohan, I'm reaching out about an entry-level data engineer or data analyst role on our team. ",
+      project: 'Hi Mohan, I looked at your projects and have a question about ',
+      hello: 'Hi Mohan, '
+    };
+    var isStarter = function (v) {
+      return Object.keys(STARTERS).some(function (k) { return STARTERS[k] === v; });
+    };
+    all('[data-starter]', starters).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!messageBox.value.trim() || isStarter(messageBox.value)) {
+          messageBox.value = STARTERS[b.getAttribute('data-starter')];
+          if (messageBox.hasAttribute('aria-invalid')) setFieldError(messageBox, '');
+        }
+        messageBox.focus();
+        messageBox.setSelectionRange(messageBox.value.length, messageBox.value.length);
+        track('message_starter', { event_category: 'form', event_label: b.getAttribute('data-starter') });
+      });
+    });
+    starters.hidden = false;
+  }
+
+  // Contact: local time in Hyderabad
+  var clockHost = document.querySelector('[data-localtime]');
+  if (clockHost && window.Intl && Intl.DateTimeFormat) {
+    try {
+      var clockFmt = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: clockHost.getAttribute('data-localtime') });
+      var clockEl = document.createElement('span');
+      clockEl.className = 'localtime';
+      clockHost.appendChild(clockEl);
+      var tickClock = function () {
+        clockEl.textContent = 'Local time ' + clockFmt.format(new Date()).toUpperCase() + ' (IST)';
+      };
+      tickClock();
+      window.setInterval(tickClock, 30000);
+    } catch (err) {}
+  }
+
+  // Back to top, shown once the page has scrolled a long way
+  var toTop = document.createElement('button');
+  toTop.type = 'button';
+  toTop.className = 'to-top';
+  toTop.hidden = true;
+  toTop.setAttribute('aria-label', 'Back to top');
+  toTop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+  document.body.appendChild(toTop);
+  var toTopTicking = false;
+  var updateToTop = function () {
+    toTopTicking = false;
+    // Hidden near the top, and again at the very bottom where the footer has its own link
+    var y = window.pageYOffset || document.documentElement.scrollTop;
+    var nearBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 140;
+    toTop.hidden = y < 900 || nearBottom;
+  };
+  window.addEventListener('scroll', function () {
+    if (toTopTicking) return;
+    toTopTicking = true;
+    window.requestAnimationFrame(updateToTop);
+  }, { passive: true });
+  toTop.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    var h1 = document.getElementById('name');
+    if (h1) {
+      h1.setAttribute('tabindex', '-1');
+      h1.focus({ preventScroll: true });
+    }
+    track('back_to_top', { event_category: 'engagement', event_label: 'Floating button' });
+  });
+  updateToTop();
 
   // Copy buttons next to the email address and phone number
   var liveRegion = document.createElement('span');
