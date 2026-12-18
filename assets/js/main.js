@@ -966,6 +966,395 @@
   });
   updateToTop();
 
+  /* ------------------------------------------------------------------
+     Hero stage: a pipeline you can run, plus pointer effects and the side rail.
+     ------------------------------------------------------------------ */
+  var canHover = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
+
+  var flow = document.querySelector('[data-flow]');
+  var flowCanvas = flow ? flow.querySelector('.flow__canvas') : null;
+  var flowCtx = flowCanvas && flowCanvas.getContext ? flowCanvas.getContext('2d') : null;
+  if (flow && flowCtx) {
+    (function () {
+      var ctx = flowCtx;
+      var stage = flow.querySelector('.flow__stage');
+      var nodes = all('.flow__node', flow);
+      var dots = all('.flow__dot', flow);
+      var runBtn = flow.querySelector('[data-flow-run]');
+      var badBtn = flow.querySelector('[data-flow-bad]');
+      var tip = document.getElementById('flow-tip');
+      var logEl = flow.querySelector('.flow__log');
+      var TIPS = [
+        'Raw CSV. A CSV of daily city air-quality readings in Cloud Storage. The data is synthetic, with deliberate errors such as duplicates, negative values and invalid dates.',
+        'Clean with PySpark. One PySpark job on Dataproc Serverless parses the dates, removes duplicate city-days, standardizes city names and calculates missing AQI from PM2.5.',
+        'Quality check. Six data-quality rules run before anything is loaded. If one fails, the job stops, so unreliable records never reach the warehouse.',
+        'Cloud Storage. The clean data is saved as a CSV next to a JSON quality report.',
+        'BigQuery. The clean table is loaded with explicit types, partitioned by reading date and clustered by city.'
+      ];
+      var STEP = reduceMotion ? 450 : 1100;
+      var YELLOW = '#F2C811', BLUE = '#8DB0FF', RED = '#FF9A90';
+      var W = 1, H = 1, pts = [];
+      var segLit = [false, false, false, false];
+      var running = false, bad = false;
+      var ambient = [], burst = [], timers = [];
+      var pointer = null, visible = true, raf = 0, last = 0;
+      var gx = 0, gy = 0;
+
+      // Position along the pipe: u = 0 is stage 1, u = 4 is stage 5
+      function posAt(u, oy) {
+        var k = Math.floor(u);
+        if (k < 0) k = 0;
+        if (k > 3) k = 3;
+        var f = u - k;
+        if (f < 0) f = 0;
+        if (f > 1) f = 1;
+        var a = pts[k], b = pts[k + 1];
+        gx = a.x + (b.x - a.x) * f;
+        gy = a.y + (b.y - a.y) * f + oy;
+      }
+      function place(p, u) {
+        posAt(u, p.oy);
+        p.x = gx;
+        p.y = gy;
+      }
+
+      function dot(x, y, r, color, a) {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = a * 0.16;
+        ctx.beginPath();
+        ctx.arc(x, y, r * 3.2, 0, 6.2832);
+        ctx.fill();
+        ctx.globalAlpha = a;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 6.2832);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        if (pts.length < 5) return;
+        var k, p;
+        ctx.lineWidth = 2;
+        for (k = 0; k < 4; k++) {
+          ctx.beginPath();
+          ctx.moveTo(pts[k].x + pts[k].r + 4, pts[k].y);
+          ctx.lineTo(pts[k + 1].x - pts[k + 1].r - 4, pts[k + 1].y);
+          ctx.strokeStyle = segLit[k] ? 'rgba(242, 200, 17, 0.8)' : 'rgba(141, 176, 255, 0.25)';
+          ctx.stroke();
+        }
+        if (reduceMotion) return;
+        for (k = 0; k < ambient.length; k++) {
+          p = ambient[k];
+          dot(p.x, p.y + p.off, p.r, bad && p.red ? RED : BLUE, 0.55);
+        }
+        for (k = 0; k < burst.length; k++) {
+          p = burst[k];
+          if (p.on) dot(p.x, p.y + p.off, p.r, p.red ? RED : YELLOW, p.a);
+        }
+      }
+
+      function layout() {
+        var sr = stage.getBoundingClientRect();
+        if (sr.width < 1 || sr.height < 1) return;
+        W = Math.round(sr.width);
+        H = Math.round(sr.height);
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        flowCanvas.width = Math.round(W * dpr);
+        flowCanvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        pts = dots.map(function (d) {
+          var r = d.getBoundingClientRect();
+          return { x: r.left - sr.left + r.width / 2, y: r.top - sr.top + r.height / 2, r: r.width / 2 };
+        });
+        var i;
+        if (!ambient.length) {
+          var n = W < 600 ? 16 : 34;
+          for (i = 0; i < n; i++) {
+            ambient.push({ u: Math.random() * 4, v: 0.25 + Math.random() * 0.3, oy: (Math.random() * 2 - 1) * 12, off: 0, r: 1.3 + Math.random() * 1.5, red: i % 7 === 3, x: 0, y: 0 });
+          }
+        }
+        for (i = 0; i < ambient.length; i++) place(ambient[i], ambient[i].u);
+        draw();
+      }
+
+      // Particles near the pointer are pushed aside and settle back
+      function repel(p, dt) {
+        if (pointer) {
+          var dx = p.x - pointer.x, dy = p.y + p.off - pointer.y;
+          var d = Math.sqrt(dx * dx + dy * dy);
+          if (d < 80 && d > 0.01) p.off += (dy / d) * (1 - d / 80) * 260 * dt;
+        }
+        p.off *= Math.max(0, 1 - 3 * dt);
+        if (p.off > 40) p.off = 40;
+        else if (p.off < -40) p.off = -40;
+      }
+
+      function update(t, dt) {
+        var i, p, u;
+        for (i = 0; i < ambient.length; i++) {
+          p = ambient[i];
+          p.u += p.v * dt;
+          if (p.u >= 4) p.u -= 4;
+          place(p, p.u);
+          repel(p, dt);
+        }
+        for (i = 0; i < burst.length; i++) {
+          p = burst[i];
+          u = (t - p.birth) / STEP;
+          if (u < 0) { p.on = false; continue; }
+          p.on = true;
+          p.a = 1;
+          if (bad && u >= 1.88) {
+            // The quality check stops the load: the rows pile up and fade
+            if (!p.stop) p.stop = t;
+            u = 1.88;
+            p.a = Math.max(0, 1 - (t - p.stop) / 600);
+            p.off += (Math.random() - 0.5) * 3;
+            if (p.a <= 0) p.on = false;
+          } else if (u > 3.85) {
+            p.a = Math.max(0, 1 - (u - 3.85) / 0.25);
+            if (u >= 4.1) p.on = false;
+          }
+          place(p, u);
+          repel(p, dt);
+        }
+      }
+
+      function frame(t) {
+        raf = 0;
+        if (!visible || document.hidden) return;
+        var dt = Math.min(0.05, (t - last) / 1000);
+        if (!(dt > 0)) dt = 0.016;
+        last = t;
+        update(t, dt);
+        draw();
+        raf = window.requestAnimationFrame(frame);
+      }
+      function start() {
+        if (raf || reduceMotion || !visible || document.hidden) return;
+        last = performance.now();
+        raf = window.requestAnimationFrame(frame);
+      }
+
+      // Stage states and the log
+      function st(i, s) {
+        nodes[i].setAttribute('data-state', s);
+      }
+      function lit(k) {
+        segLit[k] = true;
+        if (reduceMotion) draw();
+      }
+      function pad(s, n) {
+        while (s.length < n) s += ' ';
+        return s;
+      }
+      function row(what, cls, name, detail) {
+        var d = document.createElement('div');
+        d.className = 'flow__line';
+        [[cls, pad(what, 7)], ['', pad(name, 16)], ['dim', detail]].forEach(function (pr) {
+          var s = document.createElement('span');
+          if (pr[0]) s.className = pr[0];
+          s.textContent = pr[1];
+          d.appendChild(s);
+        });
+        logEl.appendChild(d);
+        while (logEl.children.length > 9) logEl.removeChild(logEl.firstChild);
+      }
+      function later(fn, ms) {
+        timers.push(window.setTimeout(fn, ms));
+      }
+      function finish() {
+        running = false;
+        runBtn.removeAttribute('aria-disabled');
+        badBtn.removeAttribute('aria-disabled');
+        runBtn.textContent = 'Run again';
+        logEl.removeAttribute('data-busy');
+        later(function () { burst = []; if (reduceMotion) draw(); }, 1200);
+      }
+
+      function run() {
+        if (running) return;
+        running = true;
+        bad = badBtn.getAttribute('aria-pressed') === 'true';
+        runBtn.setAttribute('aria-disabled', 'true');
+        badBtn.setAttribute('aria-disabled', 'true');
+        logEl.setAttribute('data-busy', 'true');
+        logEl.textContent = '';
+        timers.forEach(function (id) { window.clearTimeout(id); });
+        timers = [];
+        segLit = [false, false, false, false];
+        nodes.forEach(function (n, i) { st(i, 'idle'); });
+
+        var t0 = performance.now();
+        var count = W < 600 ? 26 : 42;
+        burst = [];
+        for (var i = 0; i < count; i++) {
+          burst.push({ birth: t0 + i * (reduceMotion ? 0 : 38), oy: (Math.random() * 2 - 1) * 10, off: 0, r: 1.8 + Math.random() * 1.4, red: bad && i % 4 === 1, on: false, a: 1, x: 0, y: 0, stop: 0 });
+        }
+        track('pipeline_run', { event_category: 'engagement', event_label: bad ? 'bad data' : 'clean data' });
+
+        var head = document.createElement('div');
+        head.className = 'flow__line';
+        head.innerHTML = '<span class="dim">$ </span>run pipeline' + (bad ? ' (with bad data)' : '');
+        logEl.appendChild(head);
+
+        st(0, 'active');
+        row('read', 'k', 'raw CSV', '4,445 rows');
+        later(function () {
+          st(0, 'done'); lit(0); st(1, 'active');
+          row('clean', 'k', 'PySpark', 'duplicates and bad values removed');
+        }, STEP);
+        later(function () {
+          st(1, 'done'); lit(1);
+          if (bad) {
+            st(2, 'fail');
+            row('check', 'bad', 'quality check', 'FAILED, a rule did not pass');
+            row('stop', 'bad', 'load cancelled', 'nothing reached BigQuery');
+            row('save', 'k', 'quality report', 'written to Cloud Storage, shows the failed rule');
+            finish();
+          } else {
+            st(2, 'active');
+            row('check', 'k', 'quality check', 'all 6 rules passed');
+          }
+        }, 2 * STEP);
+        if (!bad) {
+          later(function () {
+            st(2, 'done'); lit(2); st(3, 'active');
+            row('save', 'k', 'Cloud Storage', 'clean CSV and quality report');
+          }, 3 * STEP);
+          later(function () {
+            st(3, 'done'); lit(3); st(4, 'active');
+            row('load', 'ok', 'BigQuery', '4,272 rows loaded');
+          }, 4 * STEP);
+          later(function () {
+            st(4, 'done');
+            row('done', 'ok', '', 'pipeline finished');
+            finish();
+          }, Math.round(4.7 * STEP));
+        }
+      }
+
+      runBtn.addEventListener('click', run);
+      badBtn.addEventListener('click', function () {
+        if (running) return;
+        badBtn.setAttribute('aria-pressed', String(badBtn.getAttribute('aria-pressed') !== 'true'));
+        bad = badBtn.getAttribute('aria-pressed') === 'true';
+      });
+      nodes.forEach(function (n, i) {
+        var show = function () { tip.textContent = TIPS[i]; };
+        n.addEventListener('mouseenter', show);
+        n.addEventListener('focus', show);
+        n.addEventListener('click', show);
+      });
+      stage.addEventListener('pointermove', function (e) {
+        var r = stage.getBoundingClientRect();
+        pointer = { x: e.clientX - r.left, y: e.clientY - r.top };
+      });
+      stage.addEventListener('pointerleave', function () { pointer = null; });
+
+      flow.hidden = false;
+      layout();
+      if ('ResizeObserver' in window) new ResizeObserver(layout).observe(stage);
+      else window.addEventListener('resize', layout);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (entries) {
+          visible = entries[0].isIntersecting;
+          if (visible) start();
+        }).observe(stage);
+      }
+      document.addEventListener('visibilitychange', start);
+      start();
+    })();
+  }
+
+  // Technology strip scrolls on its own and pauses under the pointer
+  var ticker = document.querySelector('.ticker');
+  if (ticker) {
+    var tickTrack = ticker.querySelector('.ticker__track');
+    all('span', tickTrack).forEach(function (s) {
+      var c = s.cloneNode(true);
+      c.className = 'ticker__clone';
+      tickTrack.appendChild(c);
+    });
+    ticker.classList.add('ticker--live');
+  }
+
+  // Portrait leans toward the pointer
+  var portraitEl = document.querySelector('.portrait');
+  if (portraitEl && canHover && !reduceMotion) {
+    portraitEl.setAttribute('data-tilt', '');
+    portraitEl.addEventListener('pointermove', function (e) {
+      var r = portraitEl.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - 0.5;
+      var y = (e.clientY - r.top) / r.height - 0.5;
+      portraitEl.style.setProperty('--ry', (x * 14).toFixed(2) + 'deg');
+      portraitEl.style.setProperty('--rx', (-y * 14).toFixed(2) + 'deg');
+    });
+    portraitEl.addEventListener('pointerleave', function () {
+      portraitEl.style.setProperty('--ry', '0deg');
+      portraitEl.style.setProperty('--rx', '0deg');
+    });
+  }
+
+  // A soft yellow spotlight follows the pointer over cards
+  if (canHover && !reduceMotion) {
+    all('.form, .project__lab, .skillnote').forEach(function (el) {
+      el.classList.add('glow');
+      el.addEventListener('pointermove', function (e) {
+        var r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      });
+    });
+  }
+
+  // Side rail: the page as the stages of a pipeline. A convenience for mouse users, so it is hidden from assistive technology.
+  var RAIL = [['top', 'Intro'], ['about', 'About'], ['education', 'Education'], ['certifications', 'Certifications'], ['projects', 'Projects'], ['experience', 'Experience'], ['contact', 'Contact']];
+  var railEl = document.createElement('div');
+  railEl.className = 'rail';
+  railEl.setAttribute('aria-hidden', 'true');
+  var railFill = document.createElement('div');
+  railFill.className = 'rail__fill';
+  railEl.appendChild(railFill);
+  var railDots = RAIL.map(function (item, i) {
+    var a = document.createElement('a');
+    a.className = 'rail__dot';
+    a.href = '#' + item[0];
+    a.tabIndex = -1;
+    a.style.top = (i / (RAIL.length - 1) * 100) + '%';
+    var s = document.createElement('span');
+    s.textContent = item[1];
+    a.appendChild(s);
+    railEl.appendChild(a);
+    return a;
+  });
+  document.body.appendChild(railEl);
+  var railTicking = false;
+  var updateRail = function () {
+    railTicking = false;
+    var y = window.pageYOffset || document.documentElement.scrollTop;
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    railEl.style.setProperty('--p', max > 0 ? Math.min(1, Math.max(0, y / max)).toFixed(4) : '0');
+    var active = 0;
+    RAIL.forEach(function (item, i) {
+      var el = document.getElementById(item[0]);
+      if (el && el.getBoundingClientRect().top <= window.innerHeight * 0.4) active = i;
+    });
+    railDots.forEach(function (d, i) { d.setAttribute('data-on', String(i === active)); });
+    // The header is dark while it sits over the dark hero
+    var heroEl = document.getElementById('top');
+    if (heroEl && header) header.setAttribute('data-hero', String(heroEl.getBoundingClientRect().bottom > 64));
+  };
+  window.addEventListener('scroll', function () {
+    if (railTicking) return;
+    railTicking = true;
+    window.requestAnimationFrame(updateRail);
+  }, { passive: true });
+  window.addEventListener('resize', updateRail);
+  updateRail();
+
   // Copy buttons next to the email address and phone number
   var liveRegion = document.createElement('span');
   liveRegion.className = 'sr-only';
